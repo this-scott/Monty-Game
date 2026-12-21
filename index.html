@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Digital Monty</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main id="stage" aria-label="Digital Monty desktop pet">
+      <!-- Floating pixel particles (hearts, sparkles, zzz, catch bursts) -->
+      <div id="fx-layer" aria-hidden="true"></div>
+
+      <!-- Subtle speech/status bubble -->
+      <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
+      <!-- Play mode: slingshot reticle, aim dots, tennis ball -->
+      <div id="play-layer" class="hidden" aria-hidden="true">
+        <img id="aim-reticle" src="/sprites/items/aim_reticle.png" alt="" draggable="false" />
+        <div id="aim-dots"></div>
+        <img id="tennis-ball" src="/sprites/items/tennis_ball.png" alt="Tennis ball" draggable="false" />
+      </div>
+
+      <!-- Action buttons animated out BEHIND Monty -->
+      <div id="action-ring" aria-label="Monty actions">
+        <button
+          id="btn-feed"
+          class="action-btn"
+          data-action="feed"
+          title="Feed Monty"
+          aria-label="Feed Monty"
+          type="button"
+        >
+          <img src="/sprites/ui/btn_feed_idle.png" alt="Feed" draggable="false" />
+        </button>
+        <button
+          id="btn-stats"
+          class="action-btn"
+          data-action="stats"
+          title="View Stats JSON"
+          aria-label="View Stats JSON"
+          type="button"
+        >
+          <img src="/sprites/ui/btn_stats_idle.png" alt="Stats" draggable="false" />
+        </button>
+        <button
+          id="btn-play"
+          class="action-btn"
+          data-action="play"
+          title="Play Fetch"
+          aria-label="Play Fetch"
+          type="button"
+        >
+          <img src="/sprites/ui/btn_play_idle.png" alt="Play" draggable="false" />
+        </button>
+      </div>
+
+      <!-- Treat item (Feed mode) -->
+      <img
+        id="treat"
+        class="hidden"
+        src="/sprites/items/treat.png"
+        alt="Treat for Monty"
+        draggable="false"
+      />
+
+      <!-- Monty character assembly -->
+      <div id="monty" class="mode-bust">
+        <!-- Layered sitting assembly (logical 336×416 scaled down cleanly) -->
+        <div id="sit-layers">
+          <img
+            id="tail-layer"
+            src="/sprites/tail/tail_wag_1.png"
+            alt=""
+            draggable="false"
+          />
+          <img
+            id="body-layer"
+            src="/sprites/body/body_size_04.png"
+            alt=""
+            draggable="false"
+          />
+          <img
+            id="bust-neck-layer"
+            src="/sprites/head/bust_neck.png"
+            alt=""
+            draggable="false"
+          />
+          <img
+            id="head-layer"
+            src="/sprites/head/head_idle.png"
+            alt="Monty"
+            draggable="false"
+          />
+        </div>
+
+        <!-- Walk / side full-body layer -->
+        <img
+          id="walk-layer"
+          class="hidden"
+          src="/sprites/walk/side_idle.png"
+          alt="Monty walking"
+          draggable="false"
+        />
+
+        <!-- Jump / catch layer (Play mode) -->
+        <img
+          id="jump-layer"
+          class="hidden"
+          src="/sprites/jump/jump_air_front.png"
+          alt="Monty jumping"
+          draggable="false"
+        />
+
+        <!-- Invisible petting hit-zone on Monty's head -->
+        <div id="head-hitbox" title="Click for menu · Rub to pet"></div>
+        <!-- Invisible drag handle on Monty's lower body to move window -->
+        <div id="drag-hitbox" data-tauri-drag-region title="Drag to move Monty"></div>
+      </div>
+
+      <!-- Tiny hover-only utility pill (move handle, walk toggle, done/cancel, close) -->
+      <div id="mini-bar" aria-label="Window controls">
+        <span id="size-badge" title="Monty's size (1–10)">4/10</span>
+        <button id="btn-walk-toggle" class="mini-btn" title="Walk around" type="button">Walk</button>
+        <button id="btn-play-done" class="mini-btn hidden" title="Finish fetch (-1 size)" type="button">Done</button>
+        <span class="mini-btn mini-drag" data-tauri-drag-region title="Drag to reposition">Move</span>
+        <button id="btn-close" class="mini-btn mini-close" title="Close Digital Monty" type="button">×</button>
+      </div>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

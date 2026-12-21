@@ -1,0 +1,22 @@
+{
+  "name": "digital-monty",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Digital Monty — an interactive desktop virtual pet built with Tauri v2",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.2.0",
+    "@tauri-apps/plugin-opener": "^2.2.5"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.7",
+    "vite": "^6.0.0"
+  }
+}

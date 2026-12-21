@@ -4,3 +4,10 @@ sprites_old/
 bust_attempts/
 inspo*
 Sara*
+
+# Build & tooling outputs
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+.DS_Store
