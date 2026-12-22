@@ -18,16 +18,16 @@ Shown when clicking Monty once to reveal his full body resting/sitting and the a
 
 > *Tip:* Keep Monty's **body** and **head** as separate layers so you can draw the 10 torso sizes once and reuse all face/petting animations on top of every size.
 
-- [x] Full-body resting/sitting — Size 1 *(super skinny)* → `sprites/body/body_size_01.png` *(preview: `sprites/composites/sit_size_01.png`)*
-- [x] Full-body resting/sitting — Size 2 → `sprites/body/body_size_02.png` *(preview: `sprites/composites/sit_size_02.png`)*
-- [x] Full-body resting/sitting — Size 3 → `sprites/body/body_size_03.png` *(preview: `sprites/composites/sit_size_03.png`)*
-- [x] Full-body resting/sitting — Size 4 *(human-style 6-pack chest)* → `sprites/body/body_size_04.png` *(preview: `sprites/composites/sit_size_04.png`)*
-- [x] Full-body resting/sitting — Size 5 → `sprites/body/body_size_05.png` *(preview: `sprites/composites/sit_size_05.png`)*
-- [x] Full-body resting/sitting — Size 6 → `sprites/body/body_size_06.png` *(preview: `sprites/composites/sit_size_06.png`)*
-- [x] Full-body resting/sitting — Size 7 → `sprites/body/body_size_07.png` *(preview: `sprites/composites/sit_size_07.png`)*
-- [x] Full-body resting/sitting — Size 8 → `sprites/body/body_size_08.png` *(preview: `sprites/composites/sit_size_08.png`)*
-- [x] Full-body resting/sitting — Size 9 → `sprites/body/body_size_09.png` *(preview: `sprites/composites/sit_size_09.png`)*
-- [x] Full-body resting/sitting — Size 10 *(extremely fat)* → `sprites/body/body_size_10.png` *(preview: `sprites/composites/sit_size_10.png`)*
+- [x] Full-body resting/sitting — Size 1 *(very thin / underweight)* → `sprites/body/body_size_01.png` *(preview: `sprites/composites/sit_size_01.png`)*
+- [x] Full-body resting/sitting — Size 2 *(thin / skinny)* → `sprites/body/body_size_02.png` *(preview: `sprites/composites/sit_size_02.png`)*
+- [x] Full-body resting/sitting — Size 3 *(lean / athletic)* → `sprites/body/body_size_03.png` *(preview: `sprites/composites/sit_size_03.png`)*
+- [x] Full-body resting/sitting — Size 4 *(ideal healthy weight)* → `sprites/body/body_size_04.png` *(preview: `sprites/composites/sit_size_04.png`)*
+- [x] Full-body resting/sitting — Size 5 *(healthy / solid)* → `sprites/body/body_size_05.png` *(preview: `sprites/composites/sit_size_05.png`)*
+- [x] Full-body resting/sitting — Size 6 *(stocky / soft)* → `sprites/body/body_size_06.png` *(preview: `sprites/composites/sit_size_06.png`)*
+- [x] Full-body resting/sitting — Size 7 *(slightly overweight / chubby)* → `sprites/body/body_size_07.png` *(preview: `sprites/composites/sit_size_07.png`)*
+- [x] Full-body resting/sitting — Size 8 *(overweight / chunky)* → `sprites/body/body_size_08.png` *(preview: `sprites/composites/sit_size_08.png`)*
+- [x] Full-body resting/sitting — Size 9 *(very overweight / hefty)* → `sprites/body/body_size_09.png` *(preview: `sprites/composites/sit_size_09.png`)*
+- [x] Full-body resting/sitting — Size 10 *(obese / heavy chonk)* → `sprites/body/body_size_10.png` *(preview: `sprites/composites/sit_size_10.png`)*
 
 ## 3. Shared Behind-Body Layer
 Rendered behind Monty's body whenever visible.

@@ -72,9 +72,9 @@ img {
 #monty.mode-play {
   width: 240px;
   height: 404px;
-  left: 460px;
-  bottom: 46px;
-  transform: translateX(-50%) scale(0.68);
+  left: 472px;
+  bottom: 30px;
+  transform: translateX(-50%) scale(0.54);
   transition: left 260ms ease, transform 220ms ease;
 }
 
@@ -361,11 +361,20 @@ img {
   pointer-events: none;
 }
 
+#catch-axis {
+  display: none;
+}
+
 #aim-reticle {
   position: absolute;
   width: 56px;
   height: 56px;
   transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+#aim-reticle.visible {
   opacity: 0.9;
 }
 
@@ -381,6 +390,10 @@ img {
   height: 14px;
   transform: translate(-50%, -50%);
   opacity: 0.85;
+}
+
+.aim-dot.locked {
+  filter: hue-rotate(48deg) saturate(1.4) brightness(1.05);
 }
 
 #tennis-ball {

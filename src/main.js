@@ -17,7 +17,7 @@ async function closeWindow() {
 }
 
 // Measured right hip edge (px inside 336x304 body canvas) for sizes 1..10
-const BODY_HIP_RIGHT_X = [235, 247, 263, 271, 287, 283, 303, 307, 315, 323];
+const BODY_HIP_RIGHT_X = [236, 240, 244, 252, 256, 264, 272, 280, 288, 296];
 
 const IDLE_FACES = [
   '/sprites/head/head_blink.png',
@@ -131,21 +131,31 @@ const state = {
     aiming: false,
     inFlight: false,
     caught: false,
-    anchorX: 118,
-    anchorY: 360,
-    ballX: 118,
-    ballY: 360,
+    anchorX: 108,
+    anchorY: 412,
+    launchX: 108,
+    launchY: 412,
+    ballX: 108,
+    ballY: 412,
     vx: 0,
     vy: 0,
-    gravity: 760,
-    montyX: 460,
-    montyBaseBottom: 46,
+    gravity: 540,
+    power: 7.4,
+    maxPull: 110,
+    montyX: 472,
+    montyBaseBottom: 30,
+    mouthHeightPx: 163, // jump_air_left.png (368px) * 0.54 * ~0.82
+    maxJumpY: 260,
     montyJumpY: 0, // px upward
     montyTargetY: 0,
-    facing: 'left',
+    willCatch: false,
+    tCross: 0,
+    yCross: 0,
+    tTakeoff: 0,
+    jumpDuration: 0.35,
+    launchStart: 0,
     raf: null,
     resetTimer: null,
-    lastTime: 0,
   },
 };
 
@@ -220,8 +230,8 @@ async function saveStats(newSize) {
 function applyBodySize() {
   const idx = state.size - 1;
   bodyLayer.src = `/sprites/body/body_size_${pad2(state.size)}.png`;
-  const hipRightX = BODY_HIP_RIGHT_X[idx] ?? 271;
-  tailLayer.style.left = `${hipRightX - 66}px`;
+  const hipRightX = BODY_HIP_RIGHT_X[idx] ?? 252;
+  tailLayer.style.left = `${hipRightX - 64}px`;
   sizeBadge.textContent = `${state.size}/10`;
 }
 
@@ -683,25 +693,61 @@ btnWalkToggle.addEventListener('click', (e) => {
 });
 
 // ==================== PLAY MODE: ANGRY BIRDS SLINGSHOT CATCH ====================
+function getPlayStageSize() {
+  return {
+    w: stageEl.clientWidth || 620,
+    h: stageEl.clientHeight || 540,
+  };
+}
+
+function getMouthRestY(stageH) {
+  return stageH - state.play.montyBaseBottom - state.play.mouthHeightPx;
+}
+
+/**
+ * Predicts whether and where the ball crosses Monty's vertical axis (x = montyX).
+ * Uses exact analytic parabola matching both aim dots and flight simulation.
+ */
+function predictMontyIntercept(startX, startY, vx, vy) {
+  const p = state.play;
+  const { h: stageH } = getPlayStageSize();
+  const mouthRestY = getMouthRestY(stageH);
+  const dxToMonty = p.montyX - startX;
+
+  if (vx <= 15 || dxToMonty <= 0) {
+    return { crosses: false, inRange: false, tCross: 0, yCross: 0, targetJumpY: 0 };
+  }
+
+  const tCross = dxToMonty / vx;
+  const yCross = startY + vy * tCross + 0.5 * p.gravity * tCross * tCross;
+  const rawJumpY = mouthRestY - yCross;
+
+  // Catchable if it crosses his vertical axis anywhere from ground mouth level up to maxJumpY above his head
+  const inRange = yCross >= -10 && rawJumpY >= -48 && rawJumpY <= p.maxJumpY;
+  const targetJumpY = Math.max(0, Math.min(p.maxJumpY, rawJumpY));
+
+  return { crosses: true, inRange, tCross, yCross, targetJumpY };
+}
+
 function beginPlay() {
   const p = state.play;
+  const { w: stageW, h: stageH } = getPlayStageSize();
   p.active = true;
   p.inFlight = false;
   p.aiming = false;
   p.caught = false;
-  p.montyX = (stageEl.clientWidth || 620) - 155;
+  p.montyX = Math.max(360, stageW - 148);
   p.montyJumpY = 0;
-  p.anchorX = 122;
-  p.anchorY = (stageEl.clientHeight || 540) - 168;
+  p.anchorX = 108;
+  p.anchorY = stageH - 128;
   montyEl.style.left = `${p.montyX}px`;
   montyEl.style.bottom = `${p.montyBaseBottom}px`;
   jumpLayer.src = '/sprites/jump/jump_air_left.png';
 
   playLayer.classList.remove('hidden');
-  aimReticle.style.left = `${p.anchorX}px`;
-  aimReticle.style.top = `${p.anchorY}px`;
+  aimReticle.classList.remove('visible');
   resetBallToAnchor();
-  showToast('Pull back & release the tennis ball!', 2600);
+  showToast('Pull back & arc over Monty’s head!', 2600);
 }
 
 function exitPlayCleanup() {
@@ -712,6 +758,7 @@ function exitPlayCleanup() {
   cancelAnimationFrame(p.raf);
   clearTimeout(p.resetTimer);
   playLayer.classList.add('hidden');
+  aimReticle.classList.remove('visible');
   aimDotsEl.innerHTML = '';
 }
 
@@ -721,39 +768,56 @@ function resetBallToAnchor() {
   p.caught = false;
   p.ballX = p.anchorX;
   p.ballY = p.anchorY;
+  p.launchX = p.anchorX;
+  p.launchY = p.anchorY;
   p.vx = 0;
   p.vy = 0;
+  p.willCatch = false;
   p.montyJumpY = 0;
   montyEl.style.bottom = `${p.montyBaseBottom}px`;
   jumpLayer.src = '/sprites/jump/jump_air_left.png';
   ballEl.classList.remove('hidden');
   ballEl.style.left = `${p.ballX}px`;
   ballEl.style.top = `${p.ballY}px`;
+  aimReticle.classList.remove('visible');
   aimDotsEl.innerHTML = '';
 }
 
 function computeLaunchVelocity(dx, dy) {
   // Slingshot pulls back opposite launch direction
   return {
-    vx: -dx * 7.2,
-    vy: -dy * 7.2,
+    vx: -dx * state.play.power,
+    vy: -dy * state.play.power,
   };
 }
 
 function renderTrajectoryDots(vx, vy) {
   const p = state.play;
+  const { w: stageW, h: stageH } = getPlayStageSize();
+  const intercept = predictMontyIntercept(p.ballX, p.ballY, vx, vy);
+
+  if (intercept.inRange) {
+    aimReticle.style.left = `${p.montyX}px`;
+    aimReticle.style.top = `${intercept.yCross}px`;
+    aimReticle.classList.add('visible');
+  } else {
+    aimReticle.classList.remove('visible');
+  }
+
   aimDotsEl.innerHTML = '';
-  for (let i = 1; i <= 10; i++) {
-    const t = i * 0.085;
+  for (let i = 1; i <= 18; i++) {
+    const t = i * 0.075;
     const x = p.ballX + vx * t;
     const y = p.ballY + vy * t + 0.5 * p.gravity * t * t;
-    if (x < 0 || x > (stageEl.clientWidth || 620) || y > (stageEl.clientHeight || 540)) break;
+    if (x < -10 || x > stageW + 20 || y > stageH + 10) break;
+    // Stop dots slightly past Monty's vertical axis if he'll snag it there
+    if (intercept.inRange && t > intercept.tCross + 0.04) break;
     const dot = document.createElement('img');
     dot.src = '/sprites/items/aim_dot.png';
-    dot.className = 'aim-dot';
+    dot.className = intercept.inRange ? 'aim-dot locked' : 'aim-dot';
     dot.style.left = `${x}px`;
     dot.style.top = `${y}px`;
-    dot.style.opacity = String(Math.max(0.2, 0.95 - i * 0.075));
+    dot.style.opacity = String(Math.max(0.25, 0.95 - i * 0.04));
     aimDotsEl.appendChild(dot);
   }
 }
@@ -772,11 +836,10 @@ ballEl.addEventListener('pointermove', (e) => {
   const rect = stageEl.getBoundingClientRect();
   let dx = e.clientX - rect.left - p.anchorX;
   let dy = e.clientY - rect.top - p.anchorY;
-  const maxPull = 95;
   const dist = Math.hypot(dx, dy);
-  if (dist > maxPull) {
-    dx = (dx / dist) * maxPull;
-    dy = (dy / dist) * maxPull;
+  if (dist > p.maxPull) {
+    dx = (dx / dist) * p.maxPull;
+    dy = (dy / dist) * p.maxPull;
   }
   p.ballX = p.anchorX + dx;
   p.ballY = p.anchorY + dy;
@@ -802,6 +865,8 @@ function releaseBall(e) {
     return;
   }
   const vel = computeLaunchVelocity(dx, dy);
+  p.launchX = p.ballX;
+  p.launchY = p.ballY;
   p.vx = vel.vx;
   p.vy = vel.vy;
   aimDotsEl.innerHTML = '';
@@ -813,61 +878,73 @@ ballEl.addEventListener('pointercancel', releaseBall);
 
 function launchBall() {
   const p = state.play;
+  const intercept = predictMontyIntercept(p.launchX, p.launchY, p.vx, p.vy);
+
   p.inFlight = true;
   p.caught = false;
-  p.lastTime = performance.now();
+  p.willCatch = intercept.inRange;
+  p.tCross = intercept.tCross;
+  p.yCross = intercept.yCross;
+  p.montyTargetY = intercept.targetJumpY;
 
-  // Predict ball Y when it crosses Monty's X so Monty jumps vertically to meet it!
-  let targetJumpY = 0;
-  if (p.vx > 20) {
-    const tCross = (p.montyX - p.ballX) / p.vx;
-    if (tCross > 0 && tCross < 3.0) {
-      const yCross = p.ballY + p.vy * tCross + 0.5 * p.gravity * tCross * tCross;
-      const stageH = stageEl.clientHeight || 540;
-      const montyHeadRestY = stageH - p.montyBaseBottom - 205;
-      targetJumpY = Math.max(0, Math.min(200, montyHeadRestY - yCross));
-    }
-  }
-  p.montyTargetY = targetJumpY;
+  // Time Monty's vertical jump so his mouth reaches targetJumpY at the EXACT instant
+  // the ball crosses directly above him (t = tCross)!
+  const montyGravity = 1500;
+  const idealRiseTime =
+    p.montyTargetY > 4 ? Math.sqrt((2 * p.montyTargetY) / montyGravity) : 0.22;
+  p.jumpDuration = Math.max(0.22, Math.min(intercept.tCross || 0.22, idealRiseTime));
+  p.tTakeoff = Math.max(0, (intercept.tCross || 0) - p.jumpDuration);
+  p.launchStart = performance.now();
 
   const step = (now) => {
     if (!p.active || !p.inFlight) return;
-    const dt = Math.min(0.04, (now - p.lastTime) / 1000);
-    p.lastTime = now;
+    const t = (now - p.launchStart) / 1000;
+    const { w: stageW, h: stageH } = getPlayStageSize();
 
-    const stageW = stageEl.clientWidth || 620;
-    const stageH = stageEl.clientHeight || 540;
-
-    p.vy += p.gravity * dt;
-    p.ballX += p.vx * dt;
-    p.ballY += p.vy * dt;
-
+    // Exact analytic trajectory — matches the dotted preview pixel-for-pixel!
+    p.ballX = p.launchX + p.vx * t;
+    p.ballY = p.launchY + p.vy * t + 0.5 * p.gravity * t * t;
     ballEl.style.left = `${p.ballX}px`;
     ballEl.style.top = `${p.ballY}px`;
 
-    // Monty moves strictly vertically to track/jump for the ball
-    const desiredJump = p.ballX < p.montyX + 40 ? p.montyTargetY : 0;
-    p.montyJumpY += (desiredJump - p.montyJumpY) * Math.min(1, dt * 8.5);
-    montyEl.style.bottom = `${p.montyBaseBottom + p.montyJumpY}px`;
+    // Strictly vertical, gravity-eased jump timed to meet the ball above Monty
+    if (p.willCatch && t >= p.tTakeoff) {
+      const u = Math.min(1, (t - p.tTakeoff) / p.jumpDuration);
+      // 1 - (1 - u)^2 rises fast off the ground and eases to velocity 0 right at apex (ball meet!)
+      p.montyJumpY = p.montyTargetY * (1 - (1 - u) * (1 - u));
+      montyEl.style.bottom = `${p.montyBaseBottom + p.montyJumpY}px`;
+    } else if (!p.willCatch && intercept.crosses && intercept.yCross < getMouthRestY(stageH) - p.maxJumpY && t >= p.tTakeoff) {
+      // Ball sailed way over his head — still do an eager little hop trying to reach!
+      const u = Math.min(1, (t - p.tTakeoff) / 0.34);
+      const hopHeight = 95;
+      p.montyJumpY = u < 1 ? hopHeight * (4 * u * (1 - u)) : 0;
+      montyEl.style.bottom = `${p.montyBaseBottom + p.montyJumpY}px`;
+    }
 
-    // Check catch collision with Monty's upper body/mouth region
-    const montyCatchX = p.montyX;
-    const montyCatchY = stageH - p.montyBaseBottom - p.montyJumpY - 190;
-    const dist = Math.hypot(p.ballX - montyCatchX, p.ballY - montyCatchY);
-    if (dist < 62) {
+    // Grab the ball right when it crosses Monty's vertical axis (perpendicular above him)!
+    if (p.willCatch && t >= p.tCross) {
       p.inFlight = false;
       p.caught = true;
+      p.montyJumpY = p.montyTargetY;
+      montyEl.style.bottom = `${p.montyBaseBottom + p.montyJumpY}px`;
       ballEl.classList.add('hidden');
+      aimReticle.classList.remove('visible');
       jumpLayer.src = '/sprites/jump/jump_catch_left.png';
-      spawnBurst(montyCatchX, montyCatchY, '★', '#f2be42', 6);
+      const catchY = getMouthRestY(stageH) - p.montyJumpY;
+      spawnBurst(p.montyX, catchY, '★', '#f2be42', 6);
       finishCatch();
       return;
     }
 
-    // Missed / exited bounds
+    // Missed / exited stage bounds
     if (p.ballX > stageW + 60 || p.ballY > stageH + 60 || p.ballX < -60) {
       p.inFlight = false;
-      showToast('Missed! Try another toss', 1400);
+      aimReticle.classList.remove('visible');
+      if (intercept.crosses && intercept.yCross < getMouthRestY(stageH) - p.maxJumpY) {
+        showToast('Right over his head! Try a lower arc', 1600);
+      } else {
+        showToast('Missed! Aim through Monty’s vertical line', 1600);
+      }
       p.resetTimer = setTimeout(resetBallToAnchor, 550);
       return;
     }
@@ -879,10 +956,8 @@ function launchBall() {
 
 async function finishCatch() {
   const p = state.play;
-  const prev = state.size;
   await saveStats(state.size - 1);
-  const msg = state.size === prev ? `Great catch! (Min size ${state.size}/10)` : `Great catch! -1 size → ${state.size}/10`;
-  showToast(msg, 2100);
+  showToast('Great catch!', 2100);
 
   // Smooth landing then return ready for another toss
   const landStart = performance.now();
