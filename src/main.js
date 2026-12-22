@@ -43,6 +43,12 @@ const WALK_FRAMES = [
   '/sprites/walk/walk_3_pass.png',
   '/sprites/walk/walk_4_up.png',
 ];
+const WALK_PANT_FRAMES = [
+  '/sprites/walk/walk_1_contact_pant.png',
+  '/sprites/walk/walk_2_down_pant.png',
+  '/sprites/walk/walk_3_pass_pant.png',
+  '/sprites/walk/walk_4_up_pant.png',
+];
 
 const UI_STATES = {
   feed: {
@@ -105,6 +111,8 @@ const state = {
   walkDir: 1,
   walkFrameIdx: 0,
   walkFrameAcc: 0,
+  walkPant: false,
+  walkPantTimer: null,
   lastTime: 0,
   // Feed state
   treat: {
@@ -240,7 +248,11 @@ function scheduleIdleFace() {
     if (!state.petting && !state.chewing && state.mode !== 'feed' && state.mode !== 'play' && state.mode !== 'walk') {
       const face = IDLE_FACES[Math.floor(Math.random() * IDLE_FACES.length)];
       headLayer.src = face;
-      const hold = face.includes('blink') ? 170 : 750;
+      const hold = face.includes('blink')
+        ? 170
+        : face.includes('pant')
+          ? 1100 + Math.random() * 900
+          : 750;
       setTimeout(() => {
         if (!state.petting && !state.chewing && state.mode !== 'feed') {
           headLayer.src = '/sprites/head/head_idle.png';
@@ -587,15 +599,42 @@ treatEl.addEventListener('pointerup', releaseTreat);
 treatEl.addEventListener('pointercancel', releaseTreat);
 
 // ==================== WALK MODE ====================
+function currentWalkSprite() {
+  return state.walkPant
+    ? WALK_PANT_FRAMES[state.walkFrameIdx]
+    : WALK_FRAMES[state.walkFrameIdx];
+}
+
+function scheduleWalkPant() {
+  clearTimeout(state.walkPantTimer);
+  const waitMs = 3000 + Math.random() * 4500;
+  state.walkPantTimer = setTimeout(() => {
+    if (state.mode !== 'walk') return;
+    state.walkPant = true;
+    walkLayer.src = currentWalkSprite();
+    const holdMs = 1000 + Math.random() * 1400;
+    state.walkPantTimer = setTimeout(() => {
+      if (state.mode !== 'walk') return;
+      state.walkPant = false;
+      walkLayer.src = currentWalkSprite();
+      scheduleWalkPant();
+    }, holdMs);
+  }, waitMs);
+}
+
 function startWalk() {
   const stageW = stageEl.clientWidth || 620;
   state.walkX = stageW / 2;
   state.walkDir = 1;
   state.walkFrameIdx = 0;
   state.walkFrameAcc = 0;
+  state.walkPant = false;
   state.lastTime = performance.now();
   montyEl.style.left = `${state.walkX}px`;
-  walkLayer.classList.remove('face-left');
+  // Walk sprites naturally face left; flip horizontally when moving right
+  walkLayer.classList.toggle('face-right', state.walkDir > 0);
+  walkLayer.src = currentWalkSprite();
+  scheduleWalkPant();
 
   const tick = (now) => {
     if (state.mode !== 'walk') return;
@@ -608,11 +647,11 @@ function startWalk() {
     if (state.walkX >= maxX) {
       state.walkX = maxX;
       state.walkDir = -1;
-      walkLayer.classList.add('face-left');
+      walkLayer.classList.remove('face-right');
     } else if (state.walkX <= minX) {
       state.walkX = minX;
       state.walkDir = 1;
-      walkLayer.classList.remove('face-left');
+      walkLayer.classList.add('face-right');
     }
     montyEl.style.left = `${state.walkX}px`;
 
@@ -620,7 +659,7 @@ function startWalk() {
     if (state.walkFrameAcc >= 0.16) {
       state.walkFrameAcc = 0;
       state.walkFrameIdx = (state.walkFrameIdx + 1) % WALK_FRAMES.length;
-      walkLayer.src = WALK_FRAMES[state.walkFrameIdx];
+      walkLayer.src = currentWalkSprite();
     }
     state.walkRaf = requestAnimationFrame(tick);
   };
@@ -632,6 +671,9 @@ function stopWalk() {
     cancelAnimationFrame(state.walkRaf);
     state.walkRaf = null;
   }
+  clearTimeout(state.walkPantTimer);
+  state.walkPantTimer = null;
+  state.walkPant = false;
 }
 
 btnWalkToggle.addEventListener('click', (e) => {

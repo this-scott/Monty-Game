@@ -185,7 +185,7 @@ img {
   transform-origin: center bottom;
 }
 
-#walk-layer.face-left {
+#walk-layer.face-right {
   transform: scaleX(-1);
 }
 
