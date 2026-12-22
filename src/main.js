@@ -887,14 +887,19 @@ ballEl.addEventListener('pointercancel', releaseBall);
 
 function launchBall() {
   const p = state.play;
+  const { h: initStageH } = getPlayStageSize();
   const intercept = predictMontyIntercept(p.launchX, p.launchY, p.vx, p.vy);
+  const shotOver =
+    !intercept.inRange &&
+    intercept.crosses &&
+    intercept.yCross < getMouthRestY(initStageH) - p.maxJumpY;
 
   p.inFlight = true;
   p.caught = false;
   p.willCatch = intercept.inRange;
   p.tCross = intercept.tCross;
   p.yCross = intercept.yCross;
-  p.montyTargetY = intercept.targetJumpY;
+  p.montyTargetY = shotOver ? p.maxJumpY : intercept.targetJumpY;
 
   // Time Monty's vertical jump so his mouth reaches targetJumpY at the EXACT instant
   // the ball crosses directly above him (t = tCross)!
@@ -904,6 +909,40 @@ function launchBall() {
   p.jumpDuration = Math.max(0.22, Math.min(intercept.tCross || 0.22, idealRiseTime));
   p.tTakeoff = Math.max(0, (intercept.tCross || 0) - p.jumpDuration);
   p.launchStart = performance.now();
+
+  const hopTotal = p.jumpDuration * 2;
+  const applyMissHopAt = (t) => {
+    const u = Math.min(1, Math.max(0, (t - p.tTakeoff) / hopTotal));
+    if (u < 1) {
+      if (jumpLayer.getAttribute('src') !== JUMP_SPRITES.airLeft) {
+        jumpLayer.src = JUMP_SPRITES.airLeft;
+      }
+      p.montyJumpY = p.maxJumpY * 4 * u * (1 - u);
+    } else {
+      p.montyJumpY = 0;
+      if (jumpLayer.getAttribute('src') !== JUMP_SPRITES.idleLeft) {
+        jumpLayer.src = JUMP_SPRITES.idleLeft;
+      }
+    }
+    montyEl.style.bottom = `${p.montyBaseBottom + p.montyJumpY}px`;
+    return u >= 1;
+  };
+
+  const finishMissHop = () => {
+    const hopStep = (now) => {
+      if (!p.active) return;
+      const t = (now - p.launchStart) / 1000;
+      const landed = applyMissHopAt(t);
+      if (!landed) {
+        p.raf = requestAnimationFrame(hopStep);
+      } else {
+        p.resetTimer = setTimeout(() => {
+          if (p.active) resetBallToAnchor();
+        }, 350);
+      }
+    };
+    p.raf = requestAnimationFrame(hopStep);
+  };
 
   const step = (now) => {
     if (!p.active || !p.inFlight) return;
@@ -925,19 +964,9 @@ function launchBall() {
       // 1 - (1 - u)^2 rises fast off the ground and eases to velocity 0 right at apex (ball meet!)
       p.montyJumpY = p.montyTargetY * (1 - (1 - u) * (1 - u));
       montyEl.style.bottom = `${p.montyBaseBottom + p.montyJumpY}px`;
-    } else if (!p.willCatch && intercept.crosses && intercept.yCross < getMouthRestY(stageH) - p.maxJumpY && t >= p.tTakeoff) {
-      // Ball sailed way over his head — still do an eager little hop trying to reach!
-      const u = Math.min(1, (t - p.tTakeoff) / 0.34);
-      if (u < 1) {
-        if (jumpLayer.getAttribute('src') !== JUMP_SPRITES.airLeft) {
-          jumpLayer.src = JUMP_SPRITES.airLeft;
-        }
-      } else if (jumpLayer.getAttribute('src') !== JUMP_SPRITES.idleLeft) {
-        jumpLayer.src = JUMP_SPRITES.idleLeft;
-      }
-      const hopHeight = 95;
-      p.montyJumpY = u < 1 ? hopHeight * (4 * u * (1 - u)) : 0;
-      montyEl.style.bottom = `${p.montyBaseBottom + p.montyJumpY}px`;
+    } else if (shotOver && t >= p.tTakeoff) {
+      // Ball sailed over his head — still leap all the way up trying to grab it!
+      applyMissHopAt(t);
     }
 
     // Grab the ball right when it crosses Monty's vertical axis (perpendicular above him)!
@@ -959,12 +988,14 @@ function launchBall() {
     if (p.ballX > stageW + 60 || p.ballY > stageH + 60 || p.ballX < -60) {
       p.inFlight = false;
       aimReticle.classList.remove('visible');
-      if (intercept.crosses && intercept.yCross < getMouthRestY(stageH) - p.maxJumpY) {
-        showToast('Right over his head! Try a lower arc', 1600);
+      if (shotOver) {
+        showToast('Too high!', 1600);
+        // Finish his full jump arc smoothly even if the ball left the screen early
+        finishMissHop();
       } else {
-        showToast('Missed! Aim through Monty’s vertical line', 1600);
+        showToast('Too short!', 1600);
+        p.resetTimer = setTimeout(resetBallToAnchor, 550);
       }
-      p.resetTimer = setTimeout(resetBallToAnchor, 550);
       return;
     }
 
