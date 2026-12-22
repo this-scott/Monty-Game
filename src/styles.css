@@ -70,11 +70,11 @@ img {
 }
 
 #monty.mode-play {
-  width: 240px;
-  height: 404px;
+  width: 312px;
+  height: 368px;
   left: 472px;
   bottom: 30px;
-  transform: translateX(-50%) scale(0.54);
+  transform: translateX(-50%) scale(0.56);
   transition: left 260ms ease, transform 220ms ease;
 }
 

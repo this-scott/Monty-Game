@@ -49,6 +49,15 @@ const WALK_PANT_FRAMES = [
   '/sprites/walk/walk_3_pass_pant.png',
   '/sprites/walk/walk_4_up_pant.png',
 ];
+const JUMP_SPRITES = {
+  idleLeft: '/sprites/jump/jump_idle_left.png',
+  airLeft: '/sprites/jump/jump_air_left.png',
+  catchLeft: '/sprites/jump/jump_catch_left.png',
+};
+Object.values(JUMP_SPRITES).forEach((src) => {
+  const pre = new Image();
+  pre.src = src;
+});
 
 const UI_STATES = {
   feed: {
@@ -144,8 +153,8 @@ const state = {
     maxPull: 110,
     montyX: 472,
     montyBaseBottom: 30,
-    mouthHeightPx: 163, // jump_air_left.png (368px) * 0.54 * ~0.82
-    maxJumpY: 260,
+    mouthHeightPx: 151, // jump_catch_left.png (368px) * 0.56 * mouth center from bottom (268.8px)
+    maxJumpY: 250,
     montyJumpY: 0, // px upward
     montyTargetY: 0,
     willCatch: false,
@@ -742,7 +751,7 @@ function beginPlay() {
   p.anchorY = stageH - 128;
   montyEl.style.left = `${p.montyX}px`;
   montyEl.style.bottom = `${p.montyBaseBottom}px`;
-  jumpLayer.src = '/sprites/jump/jump_air_left.png';
+  jumpLayer.src = JUMP_SPRITES.idleLeft;
 
   playLayer.classList.remove('hidden');
   aimReticle.classList.remove('visible');
@@ -775,7 +784,7 @@ function resetBallToAnchor() {
   p.willCatch = false;
   p.montyJumpY = 0;
   montyEl.style.bottom = `${p.montyBaseBottom}px`;
-  jumpLayer.src = '/sprites/jump/jump_air_left.png';
+  jumpLayer.src = JUMP_SPRITES.idleLeft;
   ballEl.classList.remove('hidden');
   ballEl.style.left = `${p.ballX}px`;
   ballEl.style.top = `${p.ballY}px`;
@@ -909,6 +918,9 @@ function launchBall() {
 
     // Strictly vertical, gravity-eased jump timed to meet the ball above Monty
     if (p.willCatch && t >= p.tTakeoff) {
+      if (jumpLayer.getAttribute('src') !== JUMP_SPRITES.airLeft) {
+        jumpLayer.src = JUMP_SPRITES.airLeft;
+      }
       const u = Math.min(1, (t - p.tTakeoff) / p.jumpDuration);
       // 1 - (1 - u)^2 rises fast off the ground and eases to velocity 0 right at apex (ball meet!)
       p.montyJumpY = p.montyTargetY * (1 - (1 - u) * (1 - u));
@@ -916,6 +928,13 @@ function launchBall() {
     } else if (!p.willCatch && intercept.crosses && intercept.yCross < getMouthRestY(stageH) - p.maxJumpY && t >= p.tTakeoff) {
       // Ball sailed way over his head — still do an eager little hop trying to reach!
       const u = Math.min(1, (t - p.tTakeoff) / 0.34);
+      if (u < 1) {
+        if (jumpLayer.getAttribute('src') !== JUMP_SPRITES.airLeft) {
+          jumpLayer.src = JUMP_SPRITES.airLeft;
+        }
+      } else if (jumpLayer.getAttribute('src') !== JUMP_SPRITES.idleLeft) {
+        jumpLayer.src = JUMP_SPRITES.idleLeft;
+      }
       const hopHeight = 95;
       p.montyJumpY = u < 1 ? hopHeight * (4 * u * (1 - u)) : 0;
       montyEl.style.bottom = `${p.montyBaseBottom + p.montyJumpY}px`;
@@ -929,7 +948,7 @@ function launchBall() {
       montyEl.style.bottom = `${p.montyBaseBottom + p.montyJumpY}px`;
       ballEl.classList.add('hidden');
       aimReticle.classList.remove('visible');
-      jumpLayer.src = '/sprites/jump/jump_catch_left.png';
+      jumpLayer.src = JUMP_SPRITES.catchLeft;
       const catchY = getMouthRestY(stageH) - p.montyJumpY;
       spawnBurst(p.montyX, catchY, '★', '#f2be42', 6);
       finishCatch();
