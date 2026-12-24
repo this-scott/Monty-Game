@@ -92,7 +92,7 @@ fn configure_desktop_layer(window: &WebviewWindow) {
 
     // kCGDesktopIconWindowLevel (-2147483603) + 1:
     // sits above wallpaper and desktop icons, strictly behind normal app windows (0).
-    const ABOVE_DESKTOP_BEHIND_APPS_LEVEL: isize = -2147483602;
+    const ABOVE_DESKTOP_BEHIND_APPS_LEVEL: i64 = -2147483602;
 
     if let Ok(ns_win) = window.ns_window() {
         let ns_win = ns_win as id;
